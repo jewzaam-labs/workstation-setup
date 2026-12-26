@@ -65,6 +65,10 @@ This playbook can install user-level GNOME Shell extensions via the `gnome_exten
 
 Configure the list in `group_vars/all.yml` under `gnome_extensions_install_list`. See `docs/research/extensions.md` for manual commands and troubleshooting.
 
+## Samba
+
+The `samba` role shares `samba_share_path` and opens ports 139/tcp and 445/tcp in firewalld. The Samba account for `user_name` is created with the default password `samba_initial_password` (`samba` in `group_vars/all.yml`), which is public. Change it right after the run with `make samba-password`, or override `samba_initial_password` before the run. The task that sets it runs with `no_log`, so the value is not printed.
+
 ## File Structure
 ```
 ansible/

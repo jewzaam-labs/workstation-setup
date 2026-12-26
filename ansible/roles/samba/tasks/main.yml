@@ -30,7 +30,8 @@
 - name: Apply SELinux context
   ansible.builtin.command: restorecon -Rv "{{ samba_share_path }}"
   become: true
-  changed_when: true
+  register: samba_restorecon_result
+  changed_when: samba_restorecon_result.stdout | length > 0
 
 - name: Configure Samba global settings
   ansible.builtin.template:
@@ -40,6 +41,7 @@
     owner: root
     group: root
   become: true
+  notify: Restart smbd
 
 - name: Validate Samba configuration
   ansible.builtin.command: testparm -s
@@ -47,13 +49,6 @@
   register: samba_config_validation
   failed_when: samba_config_validation.rc != 0
   changed_when: false
-
-- name: Restart Samba service after configuration
-  ansible.builtin.systemd:
-    name: smb
-    state: restarted
-  become: true
-  when: samba_config_validation.rc == 0
 
 # Check if Samba user exists
 - name: Check if Samba user exists
@@ -65,13 +60,20 @@
 
 - name: Set user existence fact
   ansible.builtin.set_fact:
-    samba_user_exists: "{{ user_name in samba_user_list.stdout }}"
+    samba_user_exists: >-
+      {{ samba_user_list.stdout_lines | select('match', (user_name | regex_escape) ~ ':') | list | length > 0 }}
 
 # Create Samba user account only if it doesn't exist
 - name: Create Samba user account
-  ansible.builtin.shell: >
-    /usr/bin/smbpasswd -a {{ user_name }} <<< '{{ samba_initial_password }}'
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/smbpasswd
+      - -a
+      - -s
+      - "{{ user_name }}"
+    stdin: "{{ samba_initial_password }}\n{{ samba_initial_password }}\n"
   become: true
+  no_log: true
   register: samba_user_result
   failed_when: samba_user_result.rc != 0
   changed_when: samba_user_result.rc == 0
