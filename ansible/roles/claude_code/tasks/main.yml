@@ -31,7 +31,7 @@
 - name: Install Claude Code via native installer
   ansible.builtin.shell: |
     set -euo pipefail
-    curl -fsSL https://claude.ai/install.sh | bash {{ '-s ' ~ claude_code_version_effective if claude_code_version_effective not in ['', 'stable'] else '' }}
+    curl -fsSL https://claude.ai/install.sh | bash {{ '-s ' ~ (claude_code_version_effective | quote) if claude_code_version_effective not in ['', 'stable'] else '' }}
   args:
     executable: /usr/bin/bash
     creates: "{{ claude_code_user_bin }}"
