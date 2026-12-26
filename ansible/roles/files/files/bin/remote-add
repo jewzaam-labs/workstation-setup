@@ -20,13 +20,29 @@ fi
 # try with http and ssh format
 REMOTE_SEARCH=origin
 
-if [ "$(git remote -v | grep fetch | grep $REMOTE_NAME | wc -l)" == "1" ];
+if [ "$(git remote -v | grep fetch | grep -F -- "$REMOTE_NAME" | wc -l)" == "1" ];
 then
     exit
 fi
 
-(git remote -v | grep fetch | grep $REMOTE_SEARCH | awk '{print $2}' | sed "s|[^:/]*://\([^/]*\)/\([^/]*\)/\(.*\)|git remote add ${REMOTE_NAME} git@\1:${GITHUB_USER}/\3|g" | sed 's/\(.*\)\.git$/\1/g' | sed 's|\(.*\)/$|\1|g' | grep "git remote add" || git remote -v | grep fetch | grep $REMOTE_SEARCH | awk '{print $2}' | sed "s|[^@]*@\([^:]*\):\([^/]*\)/\(.*\)|git remote add ${REMOTE_NAME} git@\1:${GITHUB_USER}/\3|g") | sh
+# build the fork URL from each origin fetch URL (http(s)://host/owner/repo or user@host:owner/repo);
+# arguments are passed to git quoted, nothing is evaluated by a shell
+git remote -v | grep fetch | grep -F -- "$REMOTE_SEARCH" | awk '{print $2}' | while IFS= read -r url;
+do
+    if [[ "$url" =~ ^[^:/]*://([^/]*)/([^/]*)/(.*)$ ]];
+    then
+        fork_path="${BASH_REMATCH[3]}"
+        fork_path="${fork_path%.git}"
+        fork_path="${fork_path%/}"
+    elif [[ "$url" =~ ^[^@]*@([^:]*):([^/]*)/(.*)$ ]];
+    then
+        fork_path="${BASH_REMATCH[3]}"
+    else
+        continue
+    fi
+    git remote add "$REMOTE_NAME" "git@${BASH_REMATCH[1]}:${GITHUB_USER}/${fork_path}"
+done
 
 git remote -v
 
-git fetch $REMOTE_NAME || (echo "ERROR, removing remote" && git remote rm $REMOTE_NAME && exit 1)
+git fetch "$REMOTE_NAME" || (echo "ERROR, removing remote" && git remote rm "$REMOTE_NAME" && exit 1)

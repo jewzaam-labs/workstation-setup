@@ -3,15 +3,18 @@
 
 import argparse
 import json
-import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
 
 BASE_URL = "https://extensions.gnome.org"
+UUID_RE = re.compile(r"[A-Za-z0-9._@-]+")
 
 
 def run_cmd(args: list[str]) -> tuple[int, str, str]:
@@ -42,7 +45,7 @@ def detect_shell_major() -> str:
 
 def fetch_json(url: str) -> dict:
     req = urllib.request.Request(url, headers={"User-Agent": "curl/7"})
-    with urllib.request.urlopen(req) as resp:
+    with urllib.request.urlopen(req, timeout=30) as resp:
         data = resp.read()
         return json.loads(data.decode("utf-8"))
 
@@ -83,7 +86,7 @@ def is_installed(uuid: str) -> bool:
 def download(url: str, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     req = urllib.request.Request(url, headers={"User-Agent": "curl/7"})
-    with urllib.request.urlopen(req) as resp, open(dest, "wb") as f:
+    with urllib.request.urlopen(req, timeout=30) as resp, open(dest, "wb") as f:
         f.write(resp.read())
 
 
@@ -115,20 +118,27 @@ def main() -> int:
         shell_major = args.shell_major or detect_shell_major()
 
         resolved_uuid, download_url = resolve_by_id(args.pk, shell_major)
+        if not UUID_RE.fullmatch(resolved_uuid):
+            raise RuntimeError(f"Unexpected extension uuid: {resolved_uuid!r}")
 
         installed_already = is_installed(resolved_uuid)
         installed_now = False
 
+        enabled = False
         if not installed_already:
-            zip_path = Path("/tmp") / f"{resolved_uuid}.zip"
-            download(download_url, zip_path)
-            rc = install_zip(zip_path)
+            tmp_dir = Path(tempfile.mkdtemp(prefix="gnome-ext-"))
+            try:
+                zip_path = tmp_dir / f"{resolved_uuid}.zip"
+                download(download_url, zip_path)
+                rc = install_zip(zip_path)
+            finally:
+                shutil.rmtree(tmp_dir, ignore_errors=True)
             if rc != 0:
                 raise RuntimeError(f"gnome-extensions install failed with rc={rc}")
             installed_now = True
 
         if args.enable_after and installed_now:
-            enable_uuid(resolved_uuid)
+            enabled = enable_uuid(resolved_uuid) == 0
 
         result = {
             "uuid": resolved_uuid,
@@ -136,7 +146,7 @@ def main() -> int:
             "shell_major": shell_major,
             "already_installed": installed_already,
             "installed_now": installed_now,
-            "enabled": bool(args.enable_after and installed_now),
+            "enabled": enabled,
         }
         print(json.dumps(result))
         return 0
