@@ -171,7 +171,7 @@ def interactive_picker(config):
     try:
         from InquirerPy import inquirer
     except Exception:
-        print("InquirerPy is required for interactive selection. Run: make dev-deps", file=sys.stderr)
+        print("InquirerPy is required for interactive selection. Run: make pip-install-dev", file=sys.stderr)
         raise
 
     components = discover_components()
