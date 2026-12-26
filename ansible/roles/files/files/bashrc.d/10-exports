@@ -3,9 +3,12 @@
 # This file is managed by ansible - user customizations go in ~/.bashrc.d/99-user
 
 export HISTTIMEFORMAT="%Y/%m/%d %T "
-export GOPATH=`go env GOPATH`
-export GOROOT=`go env GOROOT`
-export PATH=~/bin:$PATH:~/Downloads/google-cloud-sdk/bin/:~/.local/bin:$GOPATH/bin
+# Go is optional: without the guard every new shell prints "go: command not found"
+if command -v go >/dev/null 2>&1; then
+    export GOPATH=$(go env GOPATH)
+    export GOROOT=$(go env GOROOT)
+fi
+export PATH=~/bin:$PATH:~/Downloads/google-cloud-sdk/bin/:~/.local/bin${GOPATH:+:$GOPATH/bin}
 
 # make vi alias default editor
 export EDITOR=vi

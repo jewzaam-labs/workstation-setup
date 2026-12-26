@@ -8,4 +8,7 @@ if [ -f /etc/bashrc ]; then
 fi
 
 # http://unix.stackexchange.com/questions/72086/ctrl-s-hang-terminal-emulator
-stty -ixon
+# only on a terminal: stty errors on non-interactive stdin (scp, ssh host cmd)
+if [ -t 0 ]; then
+    stty -ixon
+fi
