@@ -10,8 +10,9 @@ lint-python: pip-install-dev ## Lint Python files with ruff
 	@ruff check configure.py
 	@echo "✅ Python lint passed"
 
-lint-ansible: collections ## Run ansible-lint validation
+lint-ansible: collections ## Run ansible-lint and ansible-playbook --syntax-check
 	@ansible-lint $(ANSIBLE_DIR)
+	@ansible-playbook --syntax-check -i $(INVENTORY) -c $(CONNECTION) $(PLAYBOOK)
 	@echo "✅ Ansible lint passed"
 
 lint-samba-template: ## Validate Samba configuration template
